@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Godagama Water, Electric & Rent Tracker</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #131b31; --panel-2: #192440; --border: #28375e;
+    --text: #eef2ff; --muted: #9aa7c7; --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 48px; }
+  header {
+    position: sticky; top: 0; z-index: 20; background: rgba(11,16,32,0.95);
+    border-bottom: 1px solid var(--border); padding: 12px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .brand h1 { margin: 0; font-size: 16px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .menu-btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .drawer { display: none; background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
+  .drawer.open { display: flex; }
+  .nav-btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+  .nav-btn.active { background: var(--accent); color: #061021; font-weight: 700; border-color: var(--accent); }
+  main { max-width: 980px; margin: 14px auto; padding: 0 14px; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  select, input { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card .label { font-size: 12px; color: var(--muted); }
+  .card .val { font-size: 20px; font-weight: 700; margin-top: 6px; }
+  .card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .green { color: var(--green); } .amber { color: var(--amber); } .accent { color: var(--accent); }
+  .section { display: none; } .section.active { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .btn { background: var(--accent); color: #051120; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.success { background: var(--green); color: #05160b; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+  th { color: var(--muted); font-size: 12px; }
+  .table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Godagama Bills & Rent</h1>
+    <p id="metaSub">801/40 • Owner: Gamini • Rent: Rs. 30,000.00</p>
+  </div>
+  <button class="menu-btn" onclick="toggleDrawer()">☰</button>
+</header>
+<nav class="drawer open" id="drawer">
+  <button class="nav-btn active" onclick="showTab('dash', this)">Dashboard</button>
+  <button class="nav-btn" onclick="showTab('rent', this)">Rent & Note</button>
+  <button class="nav-btn" onclick="showTab('water', this)">Water</button>
+  <button class="nav-btn" onclick="showTab('electric', this)">Electric</button>
+  <button class="nav-btn" onclick="showTab('backup', this)">Backup (.json)</button>
+</nav>
+<main>
+  <div class="filters">
+    <label>Year: <select id="selYear" onchange="renderAll()"><option value="2026" selected>2026</option><option value="2025">2025</option></select></label>
+    <label>Month: <select id="selMonth" onchange="renderAll()">
+      <option value="january">January</option><option value="february">February</option><option value="march">March</option>
+      <option value="april">April</option><option value="may">May</option><option value="june">June</option>
+      <option value="july">July</option><option value="august">August</option><option value="september" selected>September</option>
+      <option value="october">October</option><option value="november">November</option><option value="december">December</option>
+    </select></label>
+  </div>
+  <section class="section active" id="tab-dash">
+    <div class="grid" id="dashCards"></div>
+    <div class="panel"><h2>Rent Note / විස්තරය</h2><p id="dashRentNote" style="margin:0;color:var(--muted);font-size:13px;"></p></div>
+  </section>
+  <section class="section" id="tab-rent">
+    <div class="panel">
+      <h2>Rent Settings & Note (Gamini - House Owner)</h2>
+      <div class="form-row">
+        <label>Monthly Rent (Rs.) <input type="number" step="0.01" id="rentAmountInput" /></label>
+        <label>Rent Page Note / විස්තරය <input type="text" id="rentNoteInput" placeholder="පසුව පුරවන්න..." /></label>
+      </div>
+      <button class="btn" onclick="saveRentSettings()">Save Rent & Note</button>
+    </div>
+    <div class="panel">
+      <h2>Log Rent Payment</h2>
+      <div class="form-row">
+        <input type="number" step="0.01" id="rentPaidAmt" placeholder="Paid Amount (Rs.)" />
+        <input type="date" id="rentPaidDate" />
+        <input type="text" id="rentPaidRemark" placeholder="Remark / Note" />
+      </div>
+      <button class="btn success" onclick="addRentLog()">Add Rent Payment</button>
+      <div class="table-wrap" style="margin-top:12px;"><table><thead><tr><th>Year</th><th>Month</th><th>Paid</th><th>Date</th><th>Remark</th></tr></thead><tbody id="rentLogBody"></tbody></table></div>
+    </div>
+  </section>
+  <section class="section" id="tab-water">
+    <div class="panel">
+      <h2>Update / Add Water Entry</h2>
+      <div class="form-row">
+        <select id="wTarget"><option value="ground_water">Ground Water</option><option value="gamini_water">Gamini Water</option></select>
+        <input type="number" step="any" id="wIn" placeholder="Reading In" />
+        <input type="number" step="any" id="wOut" placeholder="Reading Out" />
+        <input type="number" step="any" id="wCons" placeholder="Consumption" />
+        <input type="number" step="0.01" id="wBill" placeholder="Month Bill" />
+        <input type="number" step="0.01" id="wDue" placeholder="Due Amount" />
+        <input type="number" step="0.01" id="wPayed" placeholder="Payed" />
+        <input type="date" id="wDate" />
+      </div>
+      <button class="btn" onclick="saveWaterEntry()">Save Water Month</button>
+    </div>
+    <div class="panel"><h2>Water Records</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Month</th><th>In</th><th>Out</th><th>Cons</th><th>Bill</th><th>Due</th><th>Payed</th></tr></thead><tbody id="waterTableBody"></tbody></table></div></div>
+  </section>
+  <section class="section" id="tab-electric">
+    <div class="panel">
+      <h2>Update / Add Electric Entry</h2>
+      <div class="form-row">
+        <select id="eTarget"><option value="ground_electric">Ground Electric</option><option value="gamini_electric">Gamini Electric</option></select>
+        <input type="number" step="any" id="eIn" placeholder="In" />
+        <input type="number" step="any" id="eOut" placeholder="Out" />
+        <input type="number" step="any" id="eUnit" placeholder="Units" />
+        <input type="number" step="0.01" id="eBill" placeholder="Bill (Rs.)" />
+        <input type="number" step="0.01" id="eDue" placeholder="Due (Rs.)" />
+        <input type="number" step="0.01" id="ePayed" placeholder="Payed (Rs.)" />
+        <input type="date" id="eDate" />
+      </div>
+      <button class="btn" onclick="saveElectricEntry()">Save Electric Month</button>
+    </div>
+    <div class="panel"><h2>Electric Records</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Month</th><th>In</th><th>Out</th><th>Units</th><th>Bill</th><th>Due</th><th>Payed</th></tr></thead><tbody id="electricTableBody"></tbody></table></div></div>
+  </section>
+  <section class="section" id="tab-backup">
+    <div class="panel">
+      <h2>Data Backup & Restore (.json)</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn success" onclick="downloadBackup()">Download Backup (.json)</button>
+        <label class="btn secondary">Restore Backup File <input type="file" accept=".json" style="display:none" onchange="restoreBackup(event)" /></label>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const STORAGE_KEY = "godagama_bills_rent_v1";
+const SEED_DATA = {
+  meta: {
+    address: "801/40, Godagama",
+    owner: "Gamini",
+    monthly_rent: 30000.00,
+    rent_note: ""
+  },
+  ground_water: {
+    2025: [
+      { month: "january", reading_in: 50, reading_out: 49, consumtion: 1, month_bill: 479.34, due_amount: 3554.17, payed: 4000 },
+      { month: "february", reading_in: 51, reading_out: 50, consumtion: 1, month_bill: 478.07, due_amount: 26.99 },
+      { month: "march", reading_in: 51, reading_out: 51, consumtion: 0, month_bill: 365.80, due_amount: 392.79 },
+      { month: "april", reading_in: 51, reading_out: 51, consumtion: 1, month_bill: 354.67, due_amount: 347.26, payed: 400, pay_date: "2025-04-19" },
+      { month: "may", reading_in: 52, reading_out: 51, consumtion: 1, month_bill: 413.00, due_amount: 760.46 },
+      { month: "june", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 374.49, due_amount: 1134.95, payed: 1250 },
+      { month: "july", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 373.01, due_amount: 253.31, payed: 500, pay_date: "2025-08-12" },
+      { month: "august", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 365.80, due_amount: 119.11, payed: 120, pay_date: "2025-09-08" },
+      { month: "september", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 354.00, due_amount: 348.46, payed: 350, pay_date: "2025-10-10" },
+      { month: "october", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 377.60, due_amount: 371.56, payed: 1000, pay_date: "2025-11-11" },
+      { month: "november", reading_in: 52, reading_out: 52, consumtion: 0, month_bill: 342.20, due_amount: -291.04, payed: 300, pay_date: "2025-12-03" },
+      { month: "december" }
+    ],
+    2026: ["january","february","march","april","may","june","july","august","september","october","november","december"].map(m => ({ month: m }))
+  },
+  ground_electric: {
+    2025: [
+      { month: "february", in: 15395, out: 15186, unit: 209, total_bill: 6962.05, amount_due: 10548.07 },
+      { month: "march", in: 15594, out: 15395, unit: 199, total_bill: 7208.21, amount_due: 17800.02, payed: 5000, pay_date: "2025-03-24" },
+      { month: "april", in: 15813, out: 15594, unit: 219, total_bill: 7690.26, amount_due: 20546.18, payed: 4600, pay_date: "2025-04-19" },
+      { month: "may", in: 16014, out: 15813, unit: 201, total_bill: 6925.13, amount_due: 2953.93, payed: 20000, pay_date: "2025-05-17" },
+      { month: "june", in: 16182, out: 16014, unit: 168, total_bill: 5167.18, amount_due: 8121.11, payed: 10000, pay_date: "2025-07-02" },
+      { month: "july", in: 16346, out: 16182, unit: 164, total_bill: 5481.00, amount_due: 3631.90, payed: 4500, pay_date: "2025-08-12" },
+      { month: "august", in: 16507, out: 16346, unit: 161, total_bill: 5354.87, amount_due: 5368.10, payed: 4500, pay_date: "2025-09-08" },
+      { month: "september", in: 16688, out: 16507, unit: 181, total_bill: 5900.51, amount_due: 5887.28, payed: 4650, pay_date: "2025-10-10" },
+      { month: "october", in: 16856, out: 16688, unit: 168, total_bill: 5747.69, amount_due: 6984.97, payed: 7000, pay_date: "2025-11-11" },
+      { month: "november", in: 17040, out: 16856, unit: 184, total_bill: 6125.13, amount_due: 6122.57, payed: 6200, pay_date: "2025-12-03" },
+      { month: "december", in: 17186, out: 17040, unit: 146, total_bill: 4921.03, amount_due: 4843.00, payed: 4900, pay_date: "2026-01-08" }
+    ],
+    2026: [
+      { month: "january", in: 17358, out: 1716, unit: 172, total_bill: 5620.51, amount_due: 5492.54, payed: 5000, pay_date: "2026-02-11" },
+      { month: "february", in: 17525, out: 17358, unit: 167, total_bill: 5607.18, amount_due: 6099.72, payed: 6100, pay_date: "2026-03-13" },
+      { month: "march", in: 17688, out: 17525, unit: 163, total_bill: 5438.97, amount_due: 5443.36, payed: 5444, pay_date: "2026-03-26" },
+      { month: "april", in: 17855, out: 17688, unit: 167, total_bill: 5869.74, amount_due: 5869.10, payed: 5897, pay_date: "2026-05-07" },
+      { month: "may", in: 18020, out: 17855, unit: 165, total_bill: 5958.97, amount_due: 5931.07, payed: 5950, pay_date: "2026-06-06" },
+      { month: "june", in: 18181, out: 18020, unit: 161, total_bill: 5829.74, amount_due: 5810.81, payed: 2700, pay_date: "2026-07-13" },
+      { month: "july", in: 18352, out: 18181, unit: 171, total_bill: 5973.33, amount_due: 9084.14 },
+      { month: "august", in: 18512, out: 18352, unit: 160, total_bill: 5682.05, amount_due: 5711.52, payed: 5711.52, pay_date: "2026-08-31" },
+      { month: "september", in: 18676, out: 18512, unit: 164, total_bill: 5862.56, amount_due: 5862.56 },
+      { month: "october" }, { month: "november" }, { month: "december" }
+    ]
+  },
+  gamini_water: {
+    2025: [
+      { month: "january", reading_in: 166, reading_out: 164, consumtion: 2, month_bill: 568.08, due_amount: 5156.58, payed: 0 },
+      { month: "february", reading_in: 171, reading_out: 166, consumtion: 5, month_bill: 751.91, due_amount: 702.49, payed: 5200 },
+      { month: "march", reading_in: 178, reading_out: 171, consumtion: 7, month_bill: 822.07, due_amount: 1524.56, payed: 0 },
+      { month: "april", reading_in: 186, reading_out: 178, consumtion: 8, month_bill: 914.36, due_amount: 838.92, payed: 1600, pay_date: "2025-04-19" },
+      { month: "may", reading_in: 197, reading_out: 186, consumtion: 11, month_bill: 1168.20, due_amount: 1007.12, payed: 1000, pay_date: "2025-05-17" },
+      { month: "june", reading_in: 205, reading_out: 197, consumtion: 8, month_bill: 904.67, due_amount: 1911.79, payed: 0, pay_date: "2025-07-02" },
+      { month: "july", reading_in: 209, reading_out: 205, consumtion: 4, month_bill: 615.18, due_amount: 1526.97, payed: 1000, pay_date: "2025-08-12" },
+      { month: "august", reading_in: 217, reading_out: 209, consumtion: 8, month_bill: 927.46, due_amount: 854.43, payed: 1600, pay_date: "2025-09-08" },
+      { month: "september", reading_in: 226, reading_out: 217, consumtion: 9, month_bill: 979.40, due_amount: 822.33, payed: 1000, pay_date: "2025-10-10" },
+      { month: "october", reading_in: 240, reading_out: 226, consumtion: 14, month_bill: 1486.80, due_amount: 1296.68, payed: 1500, pay_date: "2025-11-11" },
+      { month: "november", reading_in: 248, reading_out: 240, consumtion: 8, month_bill: 888.93, due_amount: 666.71, payed: 1000, pay_date: "2025-12-03" },
+      { month: "december" }
+    ],
+    2026: [
+      { month: "january", consumtion: 8, month_bill: 904.67 },
+      { month: "february", consumtion: 7, month_bill: 814.20 },
+      { month: "march", consumtion: 8, month_bill: 904.67 },
+      { month: "april", consumtion: 9, month_bill: 971.53 },
+      { month: "may", consumtion: 13, month_bill: 1403.33 },
+      { month: "june", consumtion: 19, month_bill: 2177.87 },
+      { month: "july", consumtion: 13, month_bill: 1380.60 },
+      { month: "august", consumtion: 14, month_bill: 1483.64 },
+      { month: "september", consumtion: 15, month_bill: 1589.60 },
+      { month: "october" }, { month: "november" }, { month: "december" }
+    ]
+  },
+  gamini_electric: {
+    2025: [
+      { month: "february", in: 1813, out: 1764, unit: 49, month_bill: 441.03 },
+      { month: "march", in: 1849, out: 1813, unit: 36, month_bill: 369.23, total_due: 532.10, payed: 200, pay_date: "2025-03-24" },
+      { month: "april", in: 1907, out: 1849, unit: 58, month_bill: 498.46, total_due: 830.56 },
+      { month: "may", in: 1960, out: 1907, unit: 53, month_bill: 469.74, total_due: 400.30, payed: 500, pay_date: "2025-05-17" },
+      { month: "june", in: 2020, out: 1960, unit: 60, month_bill: 553.33, total_due: 953.63, payed: 1000, pay_date: "2025-07-02" },
+      { month: "july", in: 2061, out: 2020, unit: 41, month_bill: 444.10, total_due: 401.76, payed: 500, pay_date: "2025-08-12" },
+      { month: "august", in: 2129, out: 2061, unit: 68, month_bill: 1346.67, total_due: 1284.43, payed: 1500, pay_date: "2025-09-08" },
+      { month: "september", in: 2204, out: 2129, unit: 75, month_bill: 1444.10, total_due: 1192.53, payed: 1500, pay_date: "2025-10-10" },
+      { month: "october", in: 2263, out: 2204, unit: 59, month_bill: 1187.69, total_due: 880.22 },
+      { month: "november", in: 2323, out: 2263, unit: 60, month_bill: 592.82, total_due: 473.04, payed: 1000, pay_date: "2025-12-03" },
+      { month: "december", in: 2373, out: 2323, unit: 50, month_bill: 525.13, total_due: -1.83 }
+    ],
+    2026: [
+      { month: "january", unit: 52, month_bill: 527.18 },
+      { month: "february", unit: 50, month_bill: 517.95 },
+      { month: "march", unit: 55, month_bill: 558.97 },
+      { month: "april", unit: 67, month_bill: 1399.83 },
+      { month: "may", unit: 68, month_bill: 1434.53 },
+      { month: "june", unit: 82, month_bill: 1735.38 },
+      { month: "july", unit: 106, month_bill: 2838.65 },
+      { month: "august", unit: 90, month_bill: 1725.83 },
+      { month: "september", unit: 116, month_bill: 3249.23 },
+      { month: "october" }, { month: "november" }, { month: "december" }
+    ]
+  },
+  rent_logs: []
+};
+
+let appData = loadData();
+function loadData() { try { const r = localStorage.getItem(STORAGE_KEY); if (r) return JSON.parse(r); } catch(e){} return JSON.parse(JSON.stringify(SEED_DATA)); }
+function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
+function toggleDrawer() { document.getElementById("drawer").classList.toggle("open"); }
+function showTab(name, btn) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+}
+function num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function fmtRs(v) { return "Rs. " + num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function findRow(arr, month) { return (arr || []).find(r => (r.month || "").toLowerCase() === month.toLowerCase()) || { month }; }
+
+function renderAll() {
+  const year = document.getElementById("selYear").value;
+  const month = document.getElementById("selMonth").value;
+  const rent = num(appData.meta.monthly_rent);
+  document.getElementById("metaSub").textContent = `801/40 • Owner: ${appData.meta.owner || "Gamini"} • Rent: ${fmtRs(rent)}`;
+  const gw = findRow(appData.ground_water[year], month);
+  const gaw = findRow(appData.gamini_water[year], month);
+  const ge = findRow(appData.ground_electric[year], month);
+  const gae = findRow(appData.gamini_electric[year], month);
+  const gwBill = num(gw.month_bill), gawBill = num(gaw.month_bill), geBill = num(ge.total_bill ?? ge.month_bill), gaeBill = num(gae.month_bill);
+  const totalBills = gwBill + gawBill + geBill + gaeBill;
+  document.getElementById("dashCards").innerHTML = `
+    <div class="card"><div class="label">Monthly Rent Paid to Gamini</div><div class="val accent">${fmtRs(rent)}</div><div class="sub">House owner rent</div></div>
+    <div class="card"><div class="label">Ground Bills (${month})</div><div class="val amber">${fmtRs(gwBill + geBill)}</div><div class="sub">Water: ${fmtRs(gwBill)} | Elec: ${fmtRs(geBill)}</div></div>
+    <div class="card"><div class="label">Gamini Bills (${month})</div><div class="val">${fmtRs(gawBill + gaeBill)}</div><div class="sub">Water: ${fmtRs(gawBill)} | Elec: ${fmtRs(gaeBill)}</div></div>
+    <div class="card"><div class="label">Rent + Total Bills (${month})</div><div class="val green">${fmtRs(rent + totalBills)}</div><div class="sub">Bills only: ${fmtRs(totalBills)}</div></div>
+  `;
+  document.getElementById("dashRentNote").textContent = appData.meta.rent_note || "(හිස්ව තබා ඇත — පසුව Rent & Note tab එකෙන් පුරවන්න)";
+  document.getElementById("rentAmountInput").value = rent;
+  document.getElementById("rentNoteInput").value = appData.meta.rent_note || "";
+  renderRentLogs(); renderWaterTable(year); renderElectricTable(year);
+}
+function saveRentSettings() {
+  appData.meta.monthly_rent = num(document.getElementById("rentAmountInput").value);
+  appData.meta.rent_note = document.getElementById("rentNoteInput").value;
+  persist(); renderAll(); alert("Saved.");
+}
+function addRentLog() {
+  const year = document.getElementById("selYear").value, month = document.getElementById("selMonth").value;
+  appData.rent_logs.push({ year, month, amount: num(document.getElementById("rentPaidAmt").value), date: document.getElementById("rentPaidDate").value, remark: document.getElementById("rentPaidRemark").value });
+  persist(); renderAll();
+}
+function renderRentLogs() {
+  document.getElementById("rentLogBody").innerHTML = (appData.rent_logs || []).map(r => `<tr><td>${r.year}</td><td>${r.month}</td><td>${fmtRs(r.amount)}</td><td>${r.date || "-"}</td><td>${r.remark || "-"}</td></tr>`).join("") || `<tr><td colspan="5">No rent logs yet.</td></tr>`;
+}
+function saveWaterEntry() {
+  const year = document.getElementById("selYear").value, month = document.getElementById("selMonth").value, target = document.getElementById("wTarget").value;
+  if (!appData[target][year]) appData[target][year] = [];
+  let row = appData[target][year].find(r => r.month === month); if (!row) { row = { month }; appData[target][year].push(row); }
+  if (wIn.value !== "") row.reading_in = num(wIn.value); if (wOut.value !== "") row.reading_out = num(wOut.value);
+  if (wCons.value !== "") row.consumtion = num(wCons.value); if (wBill.value !== "") row.month_bill = num(wBill.value);
+  if (wDue.value !== "") row.due_amount = num(wDue.value); if (wPayed.value !== "") row.payed = num(wPayed.value);
+  if (wDate.value) row.pay_date = wDate.value;
+  persist(); renderAll(); alert("Water saved.");
+}
+function renderWaterTable(year) {
+  const months = ["january","february","march","april","may","june","july","august","september","october","november","december"], rows = [];
+  for (const m of months) for (const [k, lbl] of [["ground_water","Ground Water"],["gamini_water","Gamini Water"]]) {
+    const r = findRow(appData[k][year], m);
+    if (r.reading_in != null || r.consumtion != null || r.month_bill != null || r.payed != null)
+      rows.push(`<tr><td>${lbl}</td><td>${m}</td><td>${r.reading_in ?? "-"}</td><td>${r.reading_out ?? "-"}</td><td>${r.consumtion ?? "-"}</td><td>${r.month_bill != null ? fmtRs(r.month_bill) : "-"}</td><td>${r.due_amount != null ? fmtRs(r.due_amount) : "-"}</td><td>${r.payed != null ? fmtRs(r.payed) : "-"}</td></tr>`);
+  }
+  document.getElementById("waterTableBody").innerHTML = rows.join("") || `<tr><td colspan="8">No water records.</td></tr>`;
+}
+function saveElectricEntry() {
+  const year = document.getElementById("selYear").value, month = document.getElementById("selMonth").value, target = document.getElementById("eTarget").value;
+  if (!appData[target][year]) appData[target][year] = [];
+  let row = appData[target][year].find(r => r.month === month); if (!row) { row = { month }; appData[target][year].push(row); }
+  if (eIn.value !== "") row.in = num(eIn.value); if (eOut.value !== "") row.out = num(eOut.value); if (eUnit.value !== "") row.unit = num(eUnit.value);
+  if (eBill.value !== "") { const v = num(eBill.value); row.month_bill = v; row.total_bill = v; }
+  if (eDue.value !== "") { const dv = num(eDue.value); row.amount_due = dv; row.total_due = dv; }
+  if (ePayed.value !== "") row.payed = num(ePayed.value); if (eDate.value) row.pay_date = eDate.value;
+  persist(); renderAll(); alert("Electric saved.");
+}
+function renderElectricTable(year) {
+  const months = ["january","february","march","april","may","june","july","august","september","october","november","december"], rows = [];
+  for (const m of months) for (const [k, lbl] of [["ground_electric","Ground Electric"],["gamini_electric","Gamini Electric"]]) {
+    const r = findRow(appData[k][year], m);
+    const b = r.total_bill ?? r.month_bill, d = r.amount_due ?? r.total_due;
+    if (r.in != null || r.unit != null || b != null || r.payed != null)
+      rows.push(`<tr><td>${lbl}</td><td>${m}</td><td>${r.in ?? "-"}</td><td>${r.out ?? "-"}</td><td>${r.unit ?? "-"}</td><td>${b != null ? fmtRs(b) : "-"}</td><td>${d != null ? fmtRs(d) : "-"}</td><td>${r.payed != null ? fmtRs(r.payed) : "-"}</td></tr>`);
+  }
+  document.getElementById("electricTableBody").innerHTML = rows.join("") || `<tr><td colspan="8">No electric records.</td></tr>`;
+}
+function downloadBackup() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "godagama-bills-rent-backup.json"; a.click();
+}
+function restoreBackup(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { appData = JSON.parse(rd.result); persist(); renderAll(); alert("Restored."); } catch(e) { alert("Invalid JSON"); } };
+  rd.readAsText(f);
+}
+renderAll();
+</script>
+</body>
+</html>
